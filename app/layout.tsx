@@ -1,171 +1,96 @@
-import { EnvVarWarning } from "@/components/env-var-warning";
-import HeaderAuth from "@/components/header-auth";
-import { ThemeSwitcher } from "@/components/theme-switcher";
-import { hasEnvVars } from "@/utils/supabase/check-env-vars";
-import { Geist } from "next/font/google";
-import { ThemeProvider, useTheme } from "next-themes";
-import { createClient } from "@/utils/supabase/server";
-import Link from "next/link";
+import type { Metadata, Viewport } from "next";
+import { Geist, Newsreader } from "next/font/google";
+import { Providers } from "@/components/providers";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
-const defaultUrl = process.env.VERCEL_URL
-  ? `https://${process.env.VERCEL_URL}`
-  : "http://localhost:3000";
-
-export const metadata = {
-  metadataBase: new URL(defaultUrl),
-  title: "Epistelle",
-  description: "The fastest way to build apps with Next.js and Supabase",
-};
-
-const geistSans = Geist({
-  display: "swap",
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
+const newsreader = Newsreader({
   subsets: ["latin"],
+  variable: "--font-newsreader",
+  style: ["normal", "italic"],
+  display: "swap",
 });
 
-export default async function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  const supabase = createClient();
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
-  const {
-    data: { user },
-  } = await (await supabase).auth.getUser();
-  
-  const redirectTo = user ? "/public-blogs" : "/";
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Epistelle — letters to the world",
+    template: "%s · Epistelle",
+  },
+  description:
+    "Epistelle is a quiet, beautiful place to write, publish and share long-form posts. Public or private, always yours.",
+  applicationName: "Epistelle",
+  referrer: "strict-origin-when-cross-origin",
+  openGraph: {
+    type: "website",
+    siteName: "Epistelle",
+    title: "Epistelle — letters to the world",
+    description: "A quiet, beautiful place to write, publish and share long-form posts.",
+  },
+  twitter: { card: "summary_large_image" },
+  formatDetection: { email: false, telephone: false, address: false },
+};
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fbf9f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#131110" },
+  ],
+};
+
+/**
+ * GitHub Pages cannot send HTTP security headers, so the Content Security
+ * Policy is delivered as a <meta> tag in production builds. 'unsafe-inline'
+ * is required for Next.js' inline bootstrap scripts in a static export.
+ */
+function contentSecurityPolicy() {
+  let supabaseOrigin = "https://*.supabase.co";
+  try {
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL) supabaseOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin;
+  } catch {
+    /* keep default */
+  }
+  const wsOrigin = supabaseOrigin.replace(/^https:/, "wss:");
+  return [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    `connect-src 'self' ${supabaseOrigin} ${wsOrigin}`,
+    "frame-src 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "upgrade-insecure-requests",
+  ].join("; ");
+}
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const isProd = process.env.NODE_ENV === "production";
   return (
-    <html lang="en" className={geistSans.className} suppressHydrationWarning>
-      <body className="bg-background text-foreground">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
+    <html lang="en" className={`${geist.variable} ${newsreader.variable}`} suppressHydrationWarning>
+      <head>
+        {isProd && <meta httpEquiv="Content-Security-Policy" content={contentSecurityPolicy()} />}
+      </head>
+      <body className="flex min-h-dvh flex-col">
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-full bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
         >
-          <main className="min-h-screen flex flex-col items-center">
-            <div className="flex-1 w-full flex flex-col gap-20 items-center">
-              <nav className="w-full flex justify-center border-b border-b-foreground/10 h-16">
-                <header className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                  <div className="flex justify-between items-center py-4">
-                    <Link
-                      href={redirectTo}
-                      className="text-xl font-semibold text-gray-800 bg-gradient-to-r from-blue-500 to-purple-500 text-transparent bg-clip-text"
-                    >
-                      Epistelle
-                    </Link>
-                    <div>
-                      {!hasEnvVars ? <EnvVarWarning /> : <HeaderAuth />}
-                    </div>
-                  </div>
-                </header>
-              </nav>
-              <div className="flex flex-col max-w-5xl p-5">{children}</div>
-              <footer className="w-full border-t bg-transparent dark:bg-transparent text-gray-800 dark:text-gray-100">
-                <div className="max-w-7xl mx-auto px-6 sm:px-10 py-12 grid grid-cols-1 md:grid-cols-3 gap-8">
-                  <div>
-                    <h3 className="text-lg font-semibold mb-4">About</h3>
-                    <p className="text-sm">
-                      This is a starter kit for building apps with Next.js and
-                      Supabase.
-                    </p>
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-semibold mb-4">Quick Links</h3>
-                    <ul className="space-y-2">
-                      <li>
-                        <Link href="/about-us" className="hover:underline">
-                          About Us
-                        </Link>
-                      </li>
-                      <li>
-                        <Link href="/public-blogs" className="hover:underline">
-                          Blog
-                        </Link>
-                      </li>
-                      <li>
-                        <Link href="/contact-us" className="hover:underline">
-                          Contact
-                        </Link>
-                      </li>
-                    </ul>
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-semibold mb-4">Contact Us</h3>
-                    <p className="text-sm">
-                      Email:{" "}
-                      <a
-                        href="mailto:contact@example.com"
-                        className="hover:underline"
-                      >
-                        contact@example.com
-                      </a>
-                    </p>
-                    <div className="flex items-center gap-4 mt-4">
-                      <a
-                        href="https://twitter.com"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover:text-gray-400 transition"
-                        aria-label="Twitter"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="w-6 h-6"
-                          fill="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path d="M22.46 6c-.77.35-1.6.58-2.46.69a4.2 4.2 0 0 0 1.85-2.31 8.27 8.27 0 0 1-2.64 1.01 4.14 4.14 0 0 0-7.05 3.78A11.73 11.73 0 0 1 3.15 4.5a4.13 4.13 0 0 0 1.28 5.52 4.09 4.09 0 0 1-1.88-.52v.05a4.14 4.14 0 0 0 3.32 4.05 4.17 4.17 0 0 1-1.87.07 4.14 4.14 0 0 0 3.86 2.87A8.31 8.31 0 0 1 2 19.54a11.69 11.69 0 0 0 6.29 1.84c7.55 0 11.68-6.25 11.68-11.68 0-.18 0-.35-.01-.53A8.34 8.34 0 0 0 24 5.54a8.4 8.4 0 0 1-2.42.66 4.2 4.2 0 0 0 1.84-2.31z" />
-                        </svg>
-                      </a>
-                      <a
-                        href="https://facebook.com"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover:text-gray-400 transition"
-                        aria-label="Facebook"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="w-6 h-6"
-                          fill="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.99 3.66 9.12 8.44 9.88v-7H7.89v-2.88h2.55v-2.2c0-2.52 1.5-3.89 3.79-3.89 1.1 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.77-1.63 1.55v1.87h2.77l-.44 2.88h-2.33v7A10.02 10.02 0 0 0 22 12z" />
-                        </svg>
-                      </a>
-                      <a
-                        href="https://instagram.com"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover:text-gray-400 transition"
-                        aria-label="Instagram"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="w-6 h-6"
-                          fill="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path d="M7.75 2C4.57 2 2 4.57 2 7.75v8.5C2 19.43 4.57 22 7.75 22h8.5C19.43 22 22 19.43 22 16.25v-8.5C22 4.57 19.43 2 16.25 2h-8.5zm8.5 2c2.14 0 3.75 1.61 3.75 3.75v8.5c0 2.14-1.61 3.75-3.75 3.75h-8.5C5.61 20 4 18.39 4 16.25v-8.5C4 5.61 5.61 4 7.75 4h8.5zm-4.25 3.25A4.25 4.25 0 1 0 16.25 12 4.25 4.25 0 0 0 12 7.25zm0 2A2.25 2.25 0 1 1 9.75 12 2.25 2.25 0 0 1 12 9.25zm5.16-3.66a.91.91 0 1 0 .91.91.91.91 0 0 0-.91-.91z" />
-                        </svg>
-                      </a>
-                    </div>
-                  </div>
-                </div>
-                <div className="border-t dark:border-gray-700 py-4 text-center text-sm">
-                  &copy; {new Date().getFullYear()} Next.js Starter. All rights
-                  reserved.
-                </div>
-                <div className="flex items-center w-full justify-center bg-transparent">
-                  <ThemeSwitcher />
-                </div>
-              </footer>
-            </div>
+          Skip to content
+        </a>
+        <Providers>
+          <SiteHeader />
+          <main id="main" className="flex flex-1 flex-col">
+            {children}
           </main>
-        </ThemeProvider>
+          <SiteFooter />
+        </Providers>
       </body>
     </html>
   );
