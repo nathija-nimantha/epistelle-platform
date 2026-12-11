@@ -87,6 +87,14 @@ try {
     expect("cannot call delete_own_account", !!error);
   }
   {
+    const { data, error } = await anon.rpc("keepalive");
+    expect("can call the keepalive heartbeat", !error && typeof data === "string", error?.message);
+    const { error: readErr } = await anon.from("keepalive").select("*");
+    expect("cannot read the keepalive table directly", !!readErr);
+    const { data: upd } = await anon.from("keepalive").update({ ping_count: 0 }).eq("id", 1).select();
+    expect("cannot write the keepalive table directly", !upd?.length);
+  }
+  {
     const email = `contact-${run}@example.com`;
     const send = () => anon.from("contact_messages").insert({ name: "Tester", email, message: "Hello from the security test!" });
     const results = [await send(), await send(), await send(), await send()];

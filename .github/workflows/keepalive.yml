@@ -1,0 +1,52 @@
+name: Supabase keep-alive
+
+# Free-plan Supabase projects are paused after a period of inactivity. Writing a
+# heartbeat row once a week keeps this one active.
+on:
+  schedule:
+    - cron: "23 4 * * 1" # Mondays, 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  actions: write # only to re-enable this workflow (see last step)
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Write the heartbeat row
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Repository variables NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY are not set."
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            if pinged_at=$(curl --fail-with-body -sS --max-time 30 -X POST \
+                 "$SUPABASE_URL/rest/v1/rpc/keepalive" \
+                 -H "apikey: $SUPABASE_KEY" \
+                 -H "Content-Type: application/json" \
+                 -d '{}'); then
+              echo "Heartbeat recorded at $pinged_at"
+              exit 0
+            fi
+            echo "Attempt $attempt failed; retrying in 30s"
+            sleep 30
+          done
+          echo "::error::Could not reach Supabase. The project may already be paused; restore it from the dashboard."
+          exit 1
+
+      # GitHub disables scheduled workflows in public repos after 60 days without
+      # repository activity. Re-enabling the workflow through the API resets that
+      # timer, so the schedule keeps running even when nobody pushes.
+      - name: Keep this schedule enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/keepalive.yml/enable"
