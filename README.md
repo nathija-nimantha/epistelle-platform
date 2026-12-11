@@ -44,6 +44,7 @@ components/              UI primitives (components/ui) and app components
 lib/                     Supabase client, auth context, sanitiser, utils, types
 supabase/migrations/     Database schema, RLS, grants and triggers
 supabase/functions/      stripe-webhook Edge Function
+scripts/                 verify-security.mjs (database security smoke test)
 .github/workflows/       CI and GitHub Pages deployment
 ```
 
@@ -64,17 +65,24 @@ npm run dev                  # http://localhost:3000
 | `npm start` | Serve `out/` locally |
 | `npm run lint` / `npm run typecheck` | Quality checks |
 | `npm run check` | Lint, typecheck and build |
+| `npm run verify:security` | Run the RLS, grant and trigger smoke tests against a Supabase project |
 
 ## Supabase setup
 
 ```bash
 supabase login
 supabase link --project-ref <your-project-ref>
-supabase db push        # applies supabase/migrations
-supabase config push    # applies auth settings from supabase/config.toml
+supabase db push --remote   # applies supabase/migrations
+supabase config push        # applies auth settings from supabase/config.jsonc
 ```
 
-`supabase/config.toml` sets the site URL and redirect allow-list (GitHub Pages and localhost), requires e-mail confirmation, enforces strong passwords (8+ characters with upper, lower and a digit), and requires recent login to change a password.
+`supabase/config.jsonc` (Supabase CLI v3) sets the site URL and redirect allow-list (GitHub Pages and localhost), requires e-mail confirmation, enforces strong passwords (8+ characters with upper, lower and a digit), and requires recent login to change a password.
+
+Verify the database security rules against a project at any time (creates and deletes two temporary users):
+
+```bash
+SUPABASE_URL=... SUPABASE_PUBLISHABLE_KEY=... SUPABASE_SECRET_KEY=... npm run verify:security
+```
 
 > Supabase's built-in e-mail sender is heavily rate-limited and meant for testing. For real users, configure custom SMTP under **Authentication → Emails**.
 
